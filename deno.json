@@ -1,0 +1,5 @@
+{
+	"tasks": {
+		"build": "deno run --allow-read=./posts --allow-write=./feed/feed.json build.ts"
+	}
+}
