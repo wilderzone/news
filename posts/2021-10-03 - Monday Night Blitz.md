@@ -1,4 +1,5 @@
 ---
+id: b8292583-d5cc-4627-ab11-5c227081be48
 title: Monday Night Blitz
 date: 03 Oct 2021
 image: 2021-11-03 - Monday Night Blitz.webp

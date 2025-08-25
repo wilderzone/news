@@ -1,4 +1,5 @@
 ---
+id: f9f885fe-f2dd-4922-8d78-8a34d43c5bde
 title: New Wilderzone Live Website
 date: 21 Aug 2021
 image: 2021-08-10 - New WL Site.webp
