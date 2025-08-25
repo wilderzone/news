@@ -1,5 +1,6 @@
 const input = './posts';
-const output = './feed/feed.json';
+const outputPath = './feed';
+const output = `${outputPath}/feed.json`;
 
 type Frontmatter = Record<string, string>;
 type Post = Frontmatter & { description: string; };
@@ -54,6 +55,7 @@ async function build(): Promise<void> {
 	posts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
 	// Write to the output file.
+	await Deno.mkdir(outputPath, { recursive: true });
 	await Deno.writeTextFile(output, JSON.stringify(posts));
 }
 build();

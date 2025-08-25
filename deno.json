@@ -1,6 +1,6 @@
 {
 	"tasks": {
-		"build": "deno run --allow-read=./posts --allow-write=./feed/feed.json build.ts",
+		"build": "deno run --allow-read=./posts --allow-write=./feed build.ts",
 		"get-id": "deno eval \"console.log(crypto.randomUUID());\""
 	}
 }
