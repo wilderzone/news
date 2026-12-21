@@ -27,3 +27,88 @@ jobs:
         with:
           name: feed
           path: ./feed/feed.json
+
+  # Runs for pushes to main and manual dispatches on main, and only once the build job has passed.
+  # It's a separate job so the CDN credentials never share a runner with the build.
+  publish:
+    name: Publish to the CDN
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment: CDN
+    concurrency: cdn
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      DESTINATION: s3://${{ secrets.R2_BUCKET }}/news
+      # This file records the last commit published, so images are diffed against what is actually on the CDN
+      # rather than against the previous push (which may have failed or been superseded in the queue).
+      MARKER: .published-commit
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # The full history is needed to diff against the last published commit.
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: feed
+          path: dist
+
+      # Copies every image added or changed since the last publish into dist/assets/. If there is no
+      # record of the last publish, or that commit is no longer in the history, every image is published.
+      - name: Collect new and changed images
+        run: |
+          last=$(aws s3 cp "$DESTINATION/$MARKER" - --endpoint-url "$ENDPOINT" 2>/dev/null | tr -d '[:space:]' || true)
+          if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "Publishing images changed since $last"
+            git diff -z --name-only --diff-filter=d "$last" HEAD -- assets/
+          else
+            echo "No usable record of the last publish: publishing all images"
+            git ls-files -z -- assets/
+          fi | { grep -zEi '\.(png|jpe?g|gif|webp|avif|svg)$' || true; } | xargs -0 -r cp --parents -t dist --
+
+          # The list of files to publish, relative to dist/. Images first, so the feed never points at an image that isn't uploaded yet.
+          (cd dist && find . -type f ! -name feed.json -printf '%P\n' | sort && echo feed.json) > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+
+      # Named files rather than `sync --delete`, so unrelated files in the destination directory aren't removed.
+      - name: Upload to the CDN
+        working-directory: dist
+        run: |
+          while IFS= read -r file; do
+            case "${file,,}" in
+              *.json) type=application/json ;;
+              *.png) type=image/png ;;
+              *.jpg | *.jpeg) type=image/jpeg ;;
+              *.gif) type=image/gif ;;
+              *.webp) type=image/webp ;;
+              *) type=application/octet-stream ;;
+            esac
+            aws s3 cp "$file" "$DESTINATION/$file" --endpoint-url "$ENDPOINT" --content-type "$type" --no-progress
+          done < "$RUNNER_TEMP/files"
+
+      # The purge API takes at most 30 URLs per request. Each path segment is percent-encoded, to account for file names that contain spaces.
+      - name: Purge the CDN cache
+        env:
+          ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CDN_URL: https://cdn.wilderzone.org/news
+        run: |
+          jq -Rnc --arg base "$CDN_URL/" '
+            [inputs | $base + (split("/") | map(@uri) | join("/"))]
+            | range(0; length; 30) as $i | {files: .[$i:$i + 30]}
+          ' "$RUNNER_TEMP/files" |
+            while IFS= read -r body; do
+              curl --fail-with-body --silent --show-error \
+                "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/purge_cache" \
+                --header "Authorization: Bearer $TOKEN" \
+                --header "Content-Type: application/json" \
+                --data "$body"
+              echo
+            done
+
+      - name: Record the published commit
+        run: |
+          git rev-parse HEAD | aws s3 cp - "$DESTINATION/$MARKER" --endpoint-url "$ENDPOINT" --content-type text/plain
