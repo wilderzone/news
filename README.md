@@ -2,7 +2,7 @@
 
 News and announcements from the Wilderzone.
 
-[Website](https://wilderzone.live/#news) • [Feed](https://cdn.wilderzone.live/news/feed.json)
+[Website](https://wilderzone.org/news) • [Feed](https://cdn.wilderzone.org/news/feed.json)
 
 
 ### Contributing
