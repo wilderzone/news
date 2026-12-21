@@ -23,7 +23,11 @@ function parseFrontmatter(matter: string): Frontmatter {
 	const entries: Record<string, string> = {};
 	for (const match of matches) {
 		if (!match.groups) continue;
-		entries[match.groups.key] = match.groups.value;
+		let value = match.groups.value;
+		if (value.startsWith('"') && value.endsWith('"')) {
+			value = value.slice(1, -1);
+		}
+		entries[match.groups.key] = value;
 	}
 	return entries;
 }
