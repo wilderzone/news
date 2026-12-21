@@ -1,6 +1,6 @@
 ---
 id: cc23f0d3-6621-4cc0-98c9-70731e31c6b5
-title: "Llamagrab is back!"
+title: Llamagrab is back!
 date: 29 Aug 2026
 image: 2026-08-29 - Llamagrab is back.webp
 link: https://www.reddit.com/r/Tribes/comments/1w17c5v/llamagrab_is_back/
