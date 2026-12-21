@@ -62,12 +62,12 @@ jobs:
         run: |
           last=$(aws s3 cp "$DESTINATION/$MARKER" - --endpoint-url "$ENDPOINT" 2>/dev/null | tr -d '[:space:]' || true)
           if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
-            echo "Publishing images changed since $last"
+            echo "Publishing images changed since $last" >&2
             git diff -z --name-only --diff-filter=d "$last" HEAD -- assets/
           else
-            echo "No usable record of the last publish: publishing all images"
+            echo "No usable record of the last publish: publishing all images" >&2
             git ls-files -z -- assets/
-          fi | { grep -zEi '\.(png|jpe?g|gif|webp|avif|svg)$' || true; } | xargs -0 -r cp --parents -t dist --
+          fi | { grep -zEi '\.(png|jpe?g|gif|webp)$' || true; } | xargs -0 -r cp --parents -t dist --
 
           # The list of files to publish, relative to dist/. Images first, so the feed never points at an image that isn't uploaded yet.
           (cd dist && find . -type f ! -name feed.json -printf '%P\n' | sort && echo feed.json) > "$RUNNER_TEMP/files"
